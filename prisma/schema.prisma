@@ -1,0 +1,207 @@
+// NA PeopleOS — Organisation Master System
+// Phase 1 schema: Company -> Department -> Division -> Unit -> Position -> Employee
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// SQLite has no native enum type, so Status / SystemRole / AssignmentType
+// are plain strings here, validated against the unions in lib/constants.ts
+// (ACTIVE | INACTIVE | ARCHIVED, the 7 system roles, PERMANENT | ACTING | TEMPORARY).
+
+model Company {
+  id                 String   @id @default(cuid())
+  code               String   @unique
+  name               String
+  regNo              String?
+  address            String?
+  logoUrl            String?
+  profile            String?
+  history            String?
+  vision             String?
+  mission            String?
+  brandDna           String?
+  coreValues         String?
+  strategicDirection String?
+  objectives         String?
+  policies           String?
+  migRef             String?
+  picEmployeeId      String?
+  effectiveDate      DateTime
+  status             String   @default("ACTIVE")
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  departments Department[]
+  divisions   Division[]
+  units       Unit[]
+  positions   Position[]
+}
+
+model Department {
+  id                    String   @id @default(cuid())
+  code                  String   @unique
+  name                  String
+  companyId             String
+  company               Company  @relation(fields: [companyId], references: [id])
+  purpose               String?
+  objectives            String?
+  functions             String?
+  responsibilities      String?
+  headEmployeeId        String?
+  reportingStructure    String?
+  internalRelationships String?
+  externalRelationships String?
+  effectiveDate         DateTime
+  status                String   @default("ACTIVE")
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  divisions Division[]
+  units     Unit[]
+  positions Position[]
+
+  @@index([companyId])
+}
+
+model Division {
+  id                    String     @id @default(cuid())
+  code                  String     @unique
+  name                  String
+  companyId             String
+  company               Company    @relation(fields: [companyId], references: [id])
+  departmentId          String
+  department            Department @relation(fields: [departmentId], references: [id])
+  purpose               String?
+  objectives            String?
+  functions             String?
+  responsibilities      String?
+  leaderEmployeeId      String?
+  reportingStructure    String?
+  internalRelationships String?
+  externalRelationships String?
+  effectiveDate         DateTime
+  status                String     @default("ACTIVE")
+  createdAt             DateTime   @default(now())
+  updatedAt             DateTime   @updatedAt
+
+  units     Unit[]
+  positions Position[]
+
+  @@index([companyId])
+  @@index([departmentId])
+}
+
+model Unit {
+  id                 String     @id @default(cuid())
+  code               String     @unique
+  name               String
+  companyId          String
+  company            Company    @relation(fields: [companyId], references: [id])
+  departmentId       String
+  department         Department @relation(fields: [departmentId], references: [id])
+  divisionId         String
+  division           Division   @relation(fields: [divisionId], references: [id])
+  purpose            String?
+  objectives         String?
+  functions          String?
+  responsibilities   String?
+  leaderEmployeeId   String?
+  reportingStructure String?
+  effectiveDate      DateTime
+  status             String     @default("ACTIVE")
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+
+  positions Position[]
+
+  @@index([companyId])
+  @@index([departmentId])
+  @@index([divisionId])
+}
+
+model Position {
+  id                  String      @id @default(cuid())
+  code                String      @unique
+  title               String
+  companyId           String
+  company             Company     @relation(fields: [companyId], references: [id])
+  departmentId        String?
+  department          Department? @relation(fields: [departmentId], references: [id])
+  divisionId          String?
+  division            Division?   @relation(fields: [divisionId], references: [id])
+  unitId              String?
+  unit                Unit?       @relation(fields: [unitId], references: [id])
+  reportsToPositionId String?
+  reportsTo           Position?   @relation("PositionReports", fields: [reportsToPositionId], references: [id])
+  reports             Position[]  @relation("PositionReports")
+  isVacant            Boolean     @default(true)
+  effectiveDate       DateTime
+  status              String      @default("ACTIVE")
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+
+  assignments PositionAssignment[]
+
+  @@index([companyId])
+  @@index([departmentId])
+  @@index([divisionId])
+  @@index([unitId])
+}
+
+model Employee {
+  id               String    @id @default(cuid())
+  employeeNo       String    @unique
+  name             String
+  photoUrl         String?
+  email            String    @unique
+  contactNo        String?
+  employmentType   String?
+  employmentStatus String    @default("ACTIVE")
+  joiningDate      DateTime?
+  systemAccessRole String    @default("EMPLOYEE")
+  passwordHash     String
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  assignments PositionAssignment[]
+}
+
+// Many-to-many Employee <-> Position, effective-dated. Never overwritten —
+// a reassignment closes the current row (endDate/isCurrent) and opens a new one.
+model PositionAssignment {
+  id                          String    @id @default(cuid())
+  positionId                  String
+  position                    Position  @relation(fields: [positionId], references: [id])
+  employeeId                  String
+  employee                    Employee  @relation(fields: [employeeId], references: [id])
+  assignmentType              String    @default("PERMANENT")
+  reportingSuperiorEmployeeId String?
+  effectiveDate               DateTime
+  endDate                     DateTime?
+  isCurrent                   Boolean   @default(true)
+  createdAt                   DateTime  @default(now())
+
+  @@index([positionId])
+  @@index([employeeId])
+}
+
+// Generic audit of structure edits (renames, re-parenting) so historical
+// reports stay accurate even after a master record changes.
+model OrgStructureHistory {
+  id           String   @id @default(cuid())
+  entityType   String
+  entityId     String
+  fieldChanged String
+  oldValue     String?
+  newValue     String?
+  changedAt    DateTime @default(now())
+  changedBy    String?
+
+  @@index([entityType, entityId])
+}
