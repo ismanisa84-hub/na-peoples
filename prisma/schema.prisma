@@ -7,7 +7,12 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
+  // Vercel's "Prisma Postgres" integration sets DATABASE_URL to an
+  // Accelerate connection string (prisma+postgres://), which needs the
+  // @prisma/extension-accelerate package. We're not using that extension,
+  // so we point at POSTGRES_URL instead — the plain postgres:// string the
+  // same integration also provides, which the standard engine can use as-is.
+  url = env("POSTGRES_URL")
 }
 
 // SQLite has no native enum type, so Status / SystemRole / AssignmentType

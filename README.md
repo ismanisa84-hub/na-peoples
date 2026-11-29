@@ -14,8 +14,8 @@ dev) · JWT session cookies (`jose`) · Tailwind CSS.
 
 ```bash
 npm install
-cp .env.example .env   # fill in DATABASE_URL + SESSION_SECRET
-npx prisma migrate dev
+cp .env.example .env   # fill in POSTGRES_URL + SESSION_SECRET
+npx prisma db push
 npm run db:seed
 npm run dev
 ```
@@ -26,9 +26,13 @@ before any real use — see `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` below).
 ## Deploying to Vercel
 
 1. Import this repository in Vercel.
-2. **Add a Postgres database**: Project → Storage → Connect Database →
-   pick Neon (or any Postgres). This sets `DATABASE_URL` for you
-   automatically — you never need to type the connection string in by hand.
+2. **Add a Postgres database**: Project → Storage → Create Database → pick
+   Postgres (Prisma Postgres, Neon, or any Postgres integration all work).
+   This sets `POSTGRES_URL` (and a few other connection strings) for you
+   automatically — you never need to type a connection string in by hand.
+   The app reads `POSTGRES_URL` specifically (see `prisma/schema.prisma`),
+   not `DATABASE_URL`, because Prisma Postgres's `DATABASE_URL` is an
+   Accelerate connection string that needs an extra package we're not using.
 3. **Add environment variables** (Project → Settings → Environment
    Variables):
    - `SESSION_SECRET` — any random string, 32+ characters.
