@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { hashPassword } from "@/lib/password";
+import { hashPassword, verifyPassword } from "@/lib/password";
 
 // One-time bootstrap endpoint: creates the first Super Admin, but ONLY when
 // none exists yet. It never touches an existing account, so it can't be
@@ -15,11 +15,23 @@ export async function GET() {
     const companyCount = await prisma.company.count();
 
     if (existingAdminCount > 0) {
+      const email = process.env.SEED_ADMIN_EMAIL ?? "admin@noorarfa.com";
+      const defaultPassword = process.env.SEED_ADMIN_PASSWORD ?? "Password123!";
+      const admin = await prisma.employee.findUnique({ where: { email } });
+      const defaultPasswordStillWorks = admin
+        ? await verifyPassword(defaultPassword, admin.passwordHash)
+        : false;
+
       return NextResponse.json({
         ok: true,
         action: "no-op: a Super Admin already exists",
         existingAdminCount,
         companiesInDb: companyCount,
+        checkedEmail: email,
+        adminRecordFoundForThatEmail: !!admin,
+        employmentStatus: admin?.employmentStatus ?? null,
+        defaultPasswordStillWorks,
+        sessionSecretIsSet: !!process.env.SESSION_SECRET,
       });
     }
 
